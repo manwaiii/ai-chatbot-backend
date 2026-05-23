@@ -6,7 +6,8 @@ import { env } from "./config/env.js";
 import { errorHandler, notFoundHandler } from "./middleware/errorHandler.js";
 import { requestLogger } from "./middleware/requestLogger.js";
 import chatRoutes from "./routes/chatRoutes.js";
-import { startSessionCleanup } from "./storage/memoryStore.js";
+import { startSessionCleanup, stopSessionCleanup } from "./storage/memoryStore.js";
+import { AppError } from "./utils/AppError.js";
 
 const app = express();
 
@@ -27,7 +28,7 @@ if (env.isProduction) {
           return callback(null, true);
         }
 
-        return callback(new Error("CORS origin not allowed."));
+        return callback(new AppError("CORS origin not allowed.", 403));
       },
     })
   );
@@ -50,6 +51,24 @@ app.use(errorHandler);
 
 startSessionCleanup();
 
-app.listen(env.port, () => {
+const server = app.listen(env.port, () => {
   console.log(`Server running on port ${env.port} in ${env.nodeEnv} mode.`);
 });
+
+function shutdown(signal) {
+  console.log(`${signal} received. Shutting down gracefully...`);
+  stopSessionCleanup();
+
+  server.close(() => {
+    console.log("HTTP server closed.");
+    process.exit(0);
+  });
+
+  setTimeout(() => {
+    console.error("Forcing shutdown after timeout.");
+    process.exit(1);
+  }, 10_000).unref();
+}
+
+process.on("SIGTERM", () => shutdown("SIGTERM"));
+process.on("SIGINT", () => shutdown("SIGINT"));

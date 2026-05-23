@@ -81,6 +81,15 @@ export function startSessionCleanup() {
   }
 }
 
+export function stopSessionCleanup() {
+  if (!cleanupTimer) {
+    return;
+  }
+
+  clearInterval(cleanupTimer);
+  cleanupTimer = null;
+}
+
 export function getSessionCount() {
   return sessions.size;
 }
